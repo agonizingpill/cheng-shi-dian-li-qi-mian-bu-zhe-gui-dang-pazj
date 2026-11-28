@@ -71,3 +71,5 @@ label span { display:block; color:var(--soft); font-size:.875em }
 nav { border-inline-end:4px double var(--accent) }
 .record { border-inline-start:0; border-bottom:3px solid var(--accent) }
 .title { background:var(--tint); padding:1rem 1.3rem }
+
+.note { white-space:normal; overflow-wrap:anywhere; max-width:48ch }

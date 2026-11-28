@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, FiniteFloat, StringConstraints
@@ -9,6 +10,7 @@ class CaptureCrease(BaseModel):
     depth: FiniteFloat
     width: FiniteFloat
     lines: int
+    measured_at: datetime | None = None
 
 
 class VerifyCrease(BaseModel):

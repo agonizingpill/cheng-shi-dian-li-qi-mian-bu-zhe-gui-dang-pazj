@@ -7,7 +7,7 @@
 模拟客户为槐语庆典保障科。仪典旗面、归档折痕样、代表样簇、折叠教程替班复核；遗产旗不能重折，只标记特殊保管。
 
 - 旗面与管护登记 `flag_archive`，字段为 `material`（面料）、`heritage`（礼藏原件）、`displayed`（仪典借出）。模型约束位于 `backend/domain/flag_archive_model.py`，规则位于 `flag_archive_service.py`。
-- 折痕样条 `crease_samples`，字段为 `flag`（旗面）、`depth`（平均折深 mm）、`width`（折距 mm）、`lines`（平行线数）、`signed`（图样已核对）。模型约束位于 `backend/domain/crease_samples_model.py`，规则位于 `crease_samples_service.py`。
+- 折痕样条 `crease_samples`，字段为 `flag`（旗面）、`depth`（平均折深 mm）、`width`（折距 mm）、`lines`（平行线数）、`signed`（图样已核对）、`measured_at`（实测时间）。模型约束位于 `backend/domain/crease_samples_model.py`，规则位于 `crease_samples_service.py`。
 - 旗面折态代表样 `fold_exemplars`，字段为 `sample`（目标样条）、`example`（代表样）、`group_size`（折态簇样本数量）、`token`（计算号）。模型约束位于 `backend/domain/fold_exemplars_model.py`，规则位于 `fold_exemplars_service.py`。
 - 礼具归档移交 `storage_slips`，字段为 `guide`（代表样凭据）、`flag`（旗面）、`action`（归档动作）、`locker`（保管柜）、`witness`（替班双签）。模型约束位于 `backend/domain/storage_slips_model.py`，规则位于 `storage_slips_service.py`。
 
@@ -25,6 +25,23 @@
 4. 13:00 使用 30 条旧样计算代表。
 5. 14:00 保管员查看代表样后提出重折，礼藏约束拦截。
 6. 15:30 刘敏与陈明按特殊保管移交 A-11。
+
+### 巡查复查
+
+巡库抄表常晚到，工作台按实测时间串起每面旗的签认样条。相邻两次巡查在折深、折距、平行线数上的变化，用**同面料其他旗**以往的相邻变化学习正常范围（各量纲稳健上界：中位数 + 3 × 1.4826 × MAD）；任一量纲超界就派复查单。
+
+- 判定逐对写入 `patrol_checks`（旗面 + 相邻样条 + 判据来源唯一），重复复算不会重判、也不会重复派单。
+- 晚到记录插进两张已派单巡查之间时，原单**先停领**：未领取的撤换（`cancelled`），已领取的留档（`archived`）。拆出的每一段沿用原单冻结的判据（`baseline` 快照）复算，超界段另派新单。级联补录会继续拆分当前活跃单。
+- 原单已被领取时，向原保管员发一张更正单 `correction_slips`，逐段说明各段是否需要复查。
+- 复算期间又有补录时，派单按数据库里**最新的相邻巡查**重新对齐。
+- 复算作业进度写在 `review_recomputes`，以作业号续跑。每个旗面单独提交，中断只会回滚当前旗面；重试或重新发起都不新增待办（判定记录 + 活跃唯一键兜底）。
+
+| 巡查业务 | FastAPI 路由 | 页面 |
+|---|---|---|
+| 复查单领取与列表 | `/patrol_reviews/tickets`，`/patrol_reviews/claim-ticket` | `frontend/src/pages/patrol_reviews.js` |
+| 复算与续跑 | `/patrol_reviews/recompute`，`/patrol_reviews/recompute/{token}` | 同上 |
+| 更正单 | `/patrol_reviews/corrections` | `frontend/src/pages/patrol_corrections.js` |
+| 巡查序列与判定 | `/patrol_reviews/series`，`/patrol_reviews/checks` | — |
 
 ## 启动
 
@@ -54,6 +71,7 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 折痕样条 | `/crease_samples` /crease_samples/capture-crease，/crease_samples/verify-crease | `frontend/src/pages/crease_samples.js` |
 | 旗面折态代表样 | `/fold_exemplars` /fold_exemplars/find-exemplar，/fold_exemplars/save-exemplar | `frontend/src/pages/fold_exemplars.js` |
 | 礼具归档移交 | `/storage_slips` /storage_slips/handoff-flag | `frontend/src/pages/storage_slips.js` |
+| 巡查复查与更正 | `/patrol_reviews/*` | `frontend/src/pages/patrol_reviews.js`，`patrol_corrections.js` |
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 AffinityPropagation。在标准化空间用 AffinityPropagation 搜索代表样，查询归入欧氏距离最近的代表簇。
 

@@ -70,6 +70,13 @@
           "label": "平行线数",
           "kind": "int",
           "initial": 5
+        },
+        {
+          "name": "measured_at",
+          "label": "实测时间（晚到补录填原时间）",
+          "kind": "datetime",
+          "initial": "",
+          "optional": true
         }
       ],
       "help": "以现有折痕为依据录入读数。",
